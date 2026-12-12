@@ -23,4 +23,4 @@ No build step. KaTeX assets and fonts ship under `vendor/` and `fonts/`.
 
 ## Credit
 
-[Griffin DesRoches](https://github.com/Griffinxaxa/quickerlatex.git), 2026
+[Griffin DesRoches](https://www.linkedin.com/in/griffindesroches/), 2026
