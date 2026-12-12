@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>QuickerLaTeX</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">QuickerLaTeX</div>
+      <div class="header-actions" aria-label="Export">
+        <button type="button" id="btn-svg">SVG</button>
+        <button type="button" id="btn-png">PNG</button>
+        <button type="button" id="btn-jpg">JPG</button>
+        <button type="button" id="btn-copy" class="primary" aria-label="Copy image">COPY IMAGE</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="pane" aria-label="LaTeX source">
+        <div class="label" id="label-source">LaTeX</div>
+        <label class="sr-only" for="source">LaTeX source</label>
+        <textarea id="source" spellcheck="false" aria-labelledby="label-source"></textarea>
+        <div class="toolbar">
+          <label>
+            Mode
+            <select id="display-mode" aria-label="Display mode">
+              <option value="display" selected>display</option>
+              <option value="inline">inline</option>
+            </select>
+          </label>
+          <label>
+            Scale
+            <input id="scale" type="range" min="0.6" max="3" step="0.05" value="1.6" aria-valuetext="1.6" />
+            <span id="scale-val">1.60×</span>
+          </label>
+          <label class="bg-control">
+            Background
+            <select id="bg-mode" aria-label="Export background">
+              <option value="white" selected>White</option>
+              <option value="clear">Clear</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input id="bg-color" type="color" value="#ffffff" aria-label="Custom background color" disabled />
+          </label>
+        </div>
+      </section>
+
+      <section class="pane" aria-label="Preview and crop">
+        <div class="label">Preview · crop on grid</div>
+        <div class="pad-wrap">
+          <div class="pad" id="pad" role="img" aria-label="Equation preview on graph paper. Drag to crop.">
+            <div class="math-stage" id="math-stage"></div>
+            <div class="veil veil-n" id="veil-n" aria-hidden="true"></div>
+            <div class="veil veil-s" id="veil-s" aria-hidden="true"></div>
+            <div class="veil veil-e" id="veil-e" aria-hidden="true"></div>
+            <div class="veil veil-w" id="veil-w" aria-hidden="true"></div>
+            <div class="crop is-ready" id="crop" aria-hidden="true">
+              <span class="handle nw" data-corner="nw"></span>
+              <span class="handle ne" data-corner="ne"></span>
+              <span class="handle sw" data-corner="sw"></span>
+              <span class="handle se" data-corner="se"></span>
+            </div>
+          </div>
+          <div class="meta">
+            <span id="meta-scale">scale 1.60×</span>
+            <span id="meta-size">0 × 0 px</span>
+            <span>drag handles · draw on pad to reframe</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <footer class="site-footer">
+      <p>
+        <a href="https://github.com/Griffinxaxa/quickerlatex.git" target="_blank" rel="noopener noreferrer">Griffin DesRoches</a>, 2026
+      </p>
+    </footer>
+  </div>
+
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
