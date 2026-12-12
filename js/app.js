@@ -1,9 +1,22 @@
 (() => {
   "use strict";
 
-  const DEFAULT_TEX = String.raw`\vec{F} = m\vec{a}
+  const DEFAULT_TEX = String.raw`\usepackage{amssymb,color}
+
+\vec{F} = m\vec{a}
 
 F = \frac{GM_1 M_2}{r^2}`;
+
+  const ALLOWED_PACKAGES = new Set([
+    "amssymb",
+    "amsmath",
+    "amsfonts",
+    "graphicx",
+    "geometry",
+    "hyperref",
+    "color",
+    "xcolor",
+  ]);
 
   const els = {
     source: document.getElementById("source"),
@@ -22,6 +35,8 @@ F = \frac{GM_1 M_2}{r^2}`;
     btnPng: document.getElementById("btn-png"),
     btnJpg: document.getElementById("btn-jpg"),
     btnCopy: document.getElementById("btn-copy"),
+    btnUpdate: document.getElementById("btn-update"),
+    btnCenter: document.getElementById("btn-center"),
     veilN: document.getElementById("veil-n"),
     veilS: document.getElementById("veil-s"),
     veilE: document.getElementById("veil-e"),
@@ -31,7 +46,6 @@ F = \frac{GM_1 M_2}{r^2}`;
   const state = {
     scale: 1.6,
     crop: { x: 0, y: 0, w: 280, h: 120 },
-    /** Normalized crop (0–1 of pad). Survives resize without jumping. */
     cropNorm: null,
     dragging: null,
     renderOk: false,
@@ -77,7 +91,6 @@ F = \frac{GM_1 M_2}{r^2}`;
     els.crop.style.width = `${w}px`;
     els.crop.style.height = `${h}px`;
 
-    // Four veils instead of a 9999px box-shadow (that blows layout on resize).
     const size = padSize();
     els.veilN.style.height = `${Math.max(0, y)}px`;
     els.veilS.style.top = `${y + h}px`;
@@ -110,7 +123,7 @@ F = \frac{GM_1 M_2}{r^2}`;
   function restoreCropFromNorm() {
     const size = padSize();
     if (!state.cropNorm || size.w < 1 || size.h < 1) {
-      fitCropToContent();
+      fitCropToContent({ center: true });
       return;
     }
     const n = state.cropNorm;
@@ -123,32 +136,65 @@ F = \frac{GM_1 M_2}{r^2}`;
     clampCropToPad();
   }
 
-  function fitCropToContent() {
+  function contentBounds() {
     const err = els.stage.querySelector(".math-error");
-    const pad = els.pad.getBoundingClientRect();
     const content = err || els.stage.firstElementChild;
-    if (!content || err) {
-      const { w, h } = padSize();
+    if (!content || err) return null;
+    const pad = els.pad.getBoundingClientRect();
+    const r = content.getBoundingClientRect();
+    return {
+      x: r.left - pad.left,
+      y: r.top - pad.top,
+      w: r.width,
+      h: r.height,
+    };
+  }
+
+  function fitCropToContent({ center = false, preferSquare = false } = {}) {
+    const size = padSize();
+    const bounds = contentBounds();
+    const padX = 22;
+    const padY = 20;
+
+    if (!bounds) {
       state.crop = {
-        x: Math.round(w * 0.15),
-        y: Math.round(h * 0.3),
-        w: Math.round(w * 0.7),
-        h: Math.round(h * 0.28),
+        x: Math.round(size.w * 0.15),
+        y: Math.round(size.h * 0.3),
+        w: Math.round(size.w * 0.7),
+        h: Math.round(size.h * 0.28),
       };
+      if (center) {
+        state.crop.x = (size.w - state.crop.w) / 2;
+        state.crop.y = (size.h - state.crop.h) / 2;
+      }
       storeCropNorm();
       applyCropDom();
       return;
     }
-    const r = content.getBoundingClientRect();
-    const padX = 22;
-    const padY = 20;
-    let x = r.left - pad.left - padX;
-    let y = r.top - pad.top - padY;
-    let w = r.width + padX * 2;
-    let h = r.height + padY * 2;
-    const size = padSize();
+
+    let w = bounds.w + padX * 2;
+    let h = bounds.h + padY * 2;
+    const ratio = w / Math.max(1, h);
+    const useSquare = preferSquare || (ratio > 0.82 && ratio < 1.22);
+    if (useSquare) {
+      const side = Math.max(w, h);
+      w = side;
+      h = side;
+    }
+
     w = clamp(w, 48, size.w - 8);
     h = clamp(h, 36, size.h - 8);
+
+    let x;
+    let y;
+    if (center) {
+      x = (size.w - w) / 2;
+      y = (size.h - h) / 2;
+    } else {
+      x = bounds.x + bounds.w / 2 - w / 2;
+      y = bounds.y + bounds.h / 2 - h / 2;
+    }
+
     x = clamp(x, 4, size.w - w - 4);
     y = clamp(y, 4, size.h - h - 4);
     state.crop = { x, y, w, h };
@@ -156,22 +202,70 @@ F = \frac{GM_1 M_2}{r^2}`;
     applyCropDom();
   }
 
+  /**
+   * Accept document-style LaTeX: strip documentclass/begin{document}/usepackages,
+   * keep body math. Allowed packages are noted; color/amssymb macros remain usable.
+   */
+  function preprocessSource(raw) {
+    const warnings = [];
+    const requested = new Set();
+    let text = raw.replace(/\r\n?/g, "\n");
+
+    text = text.replace(/\\usepackage(?:\[[^\]]*\])?\{([^}]+)\}/g, (_, names) => {
+      names.split(",").forEach((n) => {
+        const pkg = n.trim().toLowerCase();
+        if (!pkg) return;
+        requested.add(pkg);
+        if (!ALLOWED_PACKAGES.has(pkg)) {
+          warnings.push(`Package "${pkg}" is not supported here.`);
+        }
+      });
+      return "";
+    });
+
+    text = text
+      .replace(/\\documentclass(?:\[[^\]]*\])?\{[^}]*\}/g, "")
+      .replace(/\\begin\{document\}/gi, "")
+      .replace(/\\end\{document\}/gi, "")
+      .replace(/\\geometry\{[^}]*\}/g, "")
+      .replace(/\\hypersetup\{[^}]*\}/g, "")
+      .replace(/\\href\{[^}]*\}\{([^}]*)\}/g, "$1")
+      .replace(/\\url\{([^}]*)\}/g, "$1")
+      .replace(/\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}/g, () => {
+        warnings.push("\\includegraphics needs a full TeX engine; omitted from preview.");
+        return "";
+      });
+
+    // Keep color commands; KaTeX supports \color / \textcolor / \colorbox.
+    text = text.trim();
+    return { text, warnings, requested };
+  }
+
+  function splitChunks(tex) {
+    return tex
+      .split(/\n\s*\n/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+  }
+
   function render() {
-    const tex = els.source.value.trim();
+    state.scale = Number(els.scale.value);
+    els.scaleVal.textContent = `${state.scale.toFixed(2)}×`;
+
+    const raw = els.source.value;
+    const { text, warnings } = preprocessSource(raw);
     els.stage.innerHTML = "";
-    if (!tex) {
+
+    if (!text) {
       state.renderOk = false;
-      els.stage.innerHTML = `<div class="math-error">Type LaTeX on the left to preview.</div>`;
+      els.stage.innerHTML = `<div class="math-error">Add LaTeX, then press Update preview.</div>`;
       state.userCropped = false;
-      fitCropToContent();
+      fitCropToContent({ center: true });
       return;
     }
 
     const displayMode = els.displayMode.value === "display";
-    const chunks = tex
-      .split(/\n\s*\n/)
-      .map((c) => c.trim())
-      .filter(Boolean);
+    const chunks = splitChunks(text);
     try {
       const wrap = document.createElement("div");
       wrap.className = "math-bundle";
@@ -185,7 +279,10 @@ F = \frac{GM_1 M_2}{r^2}`;
           displayMode,
           throwOnError: true,
           strict: "ignore",
-          trust: false,
+          trust: (context) =>
+            ["\\htmlColor", "\\colorbox", "\\fcolorbox", "\\href"].includes(
+              context.command
+            ),
         });
         const block = document.createElement("div");
         block.innerHTML = html;
@@ -193,24 +290,24 @@ F = \frac{GM_1 M_2}{r^2}`;
       }
       els.stage.appendChild(wrap);
       state.renderOk = true;
-      const afterLayout = () => {
-        if (state.userCropped) restoreCropFromNorm();
-        else fitCropToContent();
-      };
+      state.userCropped = false;
+      const afterLayout = () => fitCropToContent({ center: false });
       requestAnimationFrame(() => requestAnimationFrame(afterLayout));
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => requestAnimationFrame(afterLayout));
+      }
+      if (warnings.length) {
+        toast(warnings[0], "error");
       }
     } catch (err) {
       state.renderOk = false;
       const msg = err instanceof Error ? err.message : "Invalid LaTeX";
       els.stage.innerHTML = `<div class="math-error">${msg.replace(/</g, "&lt;")}</div>`;
       state.userCropped = false;
-      fitCropToContent();
+      fitCropToContent({ center: true });
     }
   }
 
-  /** Resolve export background. JPG never gets transparency. */
   function resolveBackground(type) {
     const mode = state.bgMode;
     if (type === "image/jpeg") {
@@ -220,6 +317,20 @@ F = \frac{GM_1 M_2}{r^2}`;
     if (mode === "clear") return "transparent";
     if (mode === "custom") return state.bgColor || "#ffffff";
     return "#ffffff";
+  }
+
+  function applyPreviewBackground() {
+    syncBgControls();
+    if (state.bgMode === "clear") {
+      els.pad.classList.add("is-grid");
+      els.pad.classList.remove("is-solid");
+      els.pad.style.removeProperty("--preview-bg");
+    } else {
+      const color = state.bgMode === "custom" ? state.bgColor || "#ffffff" : "#ffffff";
+      els.pad.classList.remove("is-grid");
+      els.pad.classList.add("is-solid");
+      els.pad.style.setProperty("--preview-bg", color);
+    }
   }
 
   function syncBgControls() {
@@ -344,7 +455,6 @@ F = \frac{GM_1 M_2}{r^2}`;
     });
   }
 
-  /** Inline KaTeX CSS + woff2 fonts as data URIs so canvas export is not tainted. */
   async function getExportCss() {
     if (exportCssPromise) return exportCssPromise;
     exportCssPromise = (async () => {
@@ -362,7 +472,6 @@ F = \frac{GM_1 M_2}{r^2}`;
           map.set(name, await blobToDataUrl(await fontRes.blob()));
         })
       );
-      // Keep only woff2 src, inlined as data URIs (external urls taint the canvas).
       css = css.replace(/@font-face\{[^}]+\}/g, (face) => {
         const family = /font-family:([^;]+)/.exec(face)?.[1];
         const style = /font-style:([^;]+)/.exec(face)?.[1] || "normal";
@@ -381,18 +490,14 @@ F = \frac{GM_1 M_2}{r^2}`;
     }
   }
 
-  function buildExportMarkup(bg) {
+  function buildExportMarkup() {
     const stage = els.stage.cloneNode(true);
     stage.style.position = "absolute";
     stage.style.inset = "0";
     stage.style.display = "grid";
     stage.style.placeItems = "center";
     stage.style.padding = "32px";
-    stage.querySelectorAll("[style]").forEach((node) => {
-      /* keep inline font-size from math-bundle */
-    });
-    const serializer = new XMLSerializer();
-    return serializer.serializeToString(stage);
+    return new XMLSerializer().serializeToString(stage);
   }
 
   async function rasterFromCrop({ type = "image/png", quality = 0.92 } = {}) {
@@ -413,8 +518,7 @@ F = \frac{GM_1 M_2}{r^2}`;
       ctx.fillRect(0, 0, w, h);
     }
 
-    const markup = buildExportMarkup(bg);
-    // data: URL — no external resources once fonts are inlined → untainted canvas
+    const markup = buildExportMarkup();
     const svg =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${padW}" height="${padH}">` +
       `<foreignObject width="100%" height="100%">` +
@@ -432,10 +536,9 @@ F = \frac{GM_1 M_2}{r^2}`;
     const img = await loadImage(url);
     ctx.drawImage(img, -x, -y);
 
-    const blob = await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode image"))), type, quality);
     });
-    return blob;
   }
 
   async function svgFromCrop() {
@@ -444,7 +547,7 @@ F = \frac{GM_1 M_2}{r^2}`;
     const padW = els.pad.clientWidth;
     const padH = els.pad.clientHeight;
     const bg = resolveBackground("image/svg+xml");
-    const markup = buildExportMarkup(bg);
+    const markup = buildExportMarkup();
     return (
       `<?xml version="1.0" encoding="UTF-8"?>` +
       `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="0 0 ${Math.round(w)} ${Math.round(h)}">` +
@@ -511,7 +614,7 @@ F = \frac{GM_1 M_2}{r^2}`;
   function withBusy(_btn, fn) {
     return async () => {
       if (!state.renderOk) {
-        toast("Fix LaTeX before exporting", "error");
+        toast("Update the preview before exporting", "error");
         return;
       }
       const buttons = [els.btnSvg, els.btnPng, els.btnJpg, els.btnCopy];
@@ -539,29 +642,32 @@ F = \frac{GM_1 M_2}{r^2}`;
     els.source.value = DEFAULT_TEX;
     els.scale.value = String(state.scale);
     els.scaleVal.textContent = `${state.scale.toFixed(2)}×`;
-    syncBgControls();
+    applyPreviewBackground();
     setEditing(false);
 
-    // Warm font cache so first copy is fast
     getExportCss().catch(() => {});
 
-    const debouncedRender = debounce(render, 120);
-    els.source.addEventListener("input", () => {
-      state.userCropped = false;
-      debouncedRender();
-    });
-    els.displayMode.addEventListener("change", () => {
-      state.userCropped = false;
-      render();
-    });
     els.scale.addEventListener("input", () => {
       state.scale = Number(els.scale.value);
       els.scaleVal.textContent = `${state.scale.toFixed(2)}×`;
-      // Keep user's crop frame; only the math size changes
-      render();
     });
-    els.bgMode.addEventListener("change", syncBgControls);
-    els.bgColor.addEventListener("input", syncBgControls);
+
+    els.bgMode.addEventListener("change", applyPreviewBackground);
+    els.bgColor.addEventListener("input", applyPreviewBackground);
+
+    els.btnUpdate.addEventListener("click", () => {
+      render();
+      toast("Preview updated");
+    });
+    els.btnCenter.addEventListener("click", () => {
+      if (!state.renderOk) {
+        toast("Update the preview first", "error");
+        return;
+      }
+      state.userCropped = true;
+      fitCropToContent({ center: true });
+      toast("Crop centered");
+    });
 
     els.pad.addEventListener("pointerdown", onPointerDown);
     els.pad.addEventListener("pointermove", onPointerMove);
@@ -589,6 +695,7 @@ F = \frac{GM_1 M_2}{r^2}`;
       ro.observe(els.pad);
     }
 
+    // Initial compile once so the pad isn’t empty on load
     render();
   }
 

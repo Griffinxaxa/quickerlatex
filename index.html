@@ -5,13 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>QuickerLaTeX</title>
+  <link rel="icon" href="favicon.png" type="image/png" sizes="48x48" />
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="brand">QuickerLaTeX</div>
+      <div class="brand">
+        <img class="brand-mark" src="favicon.png" width="28" height="28" alt="" />
+        <span>QuickerLaTeX</span>
+      </div>
       <div class="header-actions" aria-label="Export">
         <button type="button" id="btn-svg">SVG</button>
         <button type="button" id="btn-png">PNG</button>
@@ -47,13 +53,23 @@
             </select>
             <input id="bg-color" type="color" value="#ffffff" aria-label="Custom background color" disabled />
           </label>
+          <button type="button" id="btn-update" class="update-btn">Update preview</button>
         </div>
+        <p class="hint">
+          Packages accepted in the source: <code>amssymb</code>, <code>graphicx</code>, <code>geometry</code>, <code>hyperref</code>, <code>color</code>.
+          Preview only updates when you press Update preview.
+        </p>
       </section>
 
       <section class="pane" aria-label="Preview and crop">
-        <div class="label">Preview · crop on grid</div>
+        <div class="preview-heading">
+          <div class="label">Preview · crop on grid</div>
+          <button type="button" id="btn-center" class="center-btn" title="Fit and center the crop around the equation">
+            Center crop
+          </button>
+        </div>
         <div class="pad-wrap">
-          <div class="pad" id="pad" role="img" aria-label="Equation preview on graph paper. Drag to crop.">
+          <div class="pad is-grid" id="pad" role="img" aria-label="Equation preview. Drag to crop.">
             <div class="math-stage" id="math-stage"></div>
             <div class="veil veil-n" id="veil-n" aria-hidden="true"></div>
             <div class="veil veil-s" id="veil-s" aria-hidden="true"></div>
