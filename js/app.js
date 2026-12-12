@@ -202,6 +202,46 @@ F = \frac{GM_1 M_2}{r^2}`;
     applyCropDom();
   }
 
+  /** Align the crop frame to the equation (keep size when possible; square if nearly square). */
+  function centerCropOnEquation() {
+    const size = padSize();
+    const bounds = contentBounds();
+    if (!state.renderOk || !bounds || bounds.w < 1 || bounds.h < 1) {
+      toast("Update the preview first", "error");
+      return;
+    }
+
+    const padX = 22;
+    const padY = 20;
+    const needW = bounds.w + padX * 2;
+    const needH = bounds.h + padY * 2;
+    const ratio = needW / Math.max(1, needH);
+    const nearlySquare = ratio > 0.82 && ratio < 1.22;
+
+    let w = Math.max(state.crop.w || needW, needW);
+    let h = Math.max(state.crop.h || needH, needH);
+    if (nearlySquare) {
+      const side = Math.max(w, h, needW, needH);
+      w = side;
+      h = side;
+    }
+
+    w = clamp(w, 48, size.w - 8);
+    h = clamp(h, 36, size.h - 8);
+
+    let x = bounds.x + bounds.w / 2 - w / 2;
+    let y = bounds.y + bounds.h / 2 - h / 2;
+    x = clamp(x, 0, Math.max(0, size.w - w));
+    y = clamp(y, 0, Math.max(0, size.h - h));
+
+    state.crop = { x, y, w, h };
+    state.userCropped = true;
+    storeCropNorm();
+    applyCropDom();
+    requestAnimationFrame(() => applyCropDom());
+    toast("Crop centered on equation");
+  }
+
   /**
    * Accept document-style LaTeX: strip documentclass/begin{document}/usepackages,
    * keep body math. Allowed packages are noted; color/amssymb macros remain usable.
@@ -324,12 +364,17 @@ F = \frac{GM_1 M_2}{r^2}`;
     if (state.bgMode === "clear") {
       els.pad.classList.add("is-grid");
       els.pad.classList.remove("is-solid");
+      els.pad.style.background = "";
+      els.pad.style.backgroundImage = "";
       els.pad.style.removeProperty("--preview-bg");
     } else {
       const color = state.bgMode === "custom" ? state.bgColor || "#ffffff" : "#ffffff";
       els.pad.classList.remove("is-grid");
       els.pad.classList.add("is-solid");
       els.pad.style.setProperty("--preview-bg", color);
+      // Inline wins over .is-grid leftover rules
+      els.pad.style.background = color;
+      els.pad.style.backgroundImage = "none";
     }
   }
 
@@ -660,13 +705,7 @@ F = \frac{GM_1 M_2}{r^2}`;
       toast("Preview updated");
     });
     els.btnCenter.addEventListener("click", () => {
-      if (!state.renderOk) {
-        toast("Update the preview first", "error");
-        return;
-      }
-      state.userCropped = true;
-      fitCropToContent({ center: true });
-      toast("Crop centered");
+      centerCropOnEquation();
     });
 
     els.pad.addEventListener("pointerdown", onPointerDown);

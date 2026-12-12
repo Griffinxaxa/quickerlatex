@@ -64,24 +64,12 @@ body {
 }
 
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
   font-weight: 700;
-  font-size: 18px;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-}
-
-.brand-mark {
-  display: block;
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-  object-position: center;
-  background: #ffffff;
-  border-radius: 4px;
-  flex-shrink: 0;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  flex-shrink: 1;
+  min-width: 0;
+  line-height: 1.25;
 }
 
 .header-actions {
@@ -167,9 +155,9 @@ body {
   border: 1px solid var(--hairline);
   background: var(--white);
   resize: none;
-  font: 500 14px/1.55 "Courier New", Courier, monospace;
+  font: 700 15px/1.55 "Courier New", Courier, monospace;
   padding: 14px;
-  color: var(--graphite);
+  color: #111111;
   caret-color: var(--navy);
 }
 

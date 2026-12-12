@@ -14,10 +14,7 @@
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="brand">
-        <img class="brand-mark" src="favicon.png" width="28" height="28" alt="" />
-        <span>QuickerLaTeX</span>
-      </div>
+      <div class="brand">Easy online latex equation editor: QuickerLaTeX</div>
       <div class="header-actions" aria-label="Export">
         <button type="button" id="btn-svg">SVG</button>
         <button type="button" id="btn-png">PNG</button>
@@ -57,7 +54,6 @@
         </div>
         <p class="hint">
           Packages accepted in the source: <code>amssymb</code>, <code>graphicx</code>, <code>geometry</code>, <code>hyperref</code>, <code>color</code>.
-          Preview only updates when you press Update preview.
         </p>
       </section>
 
@@ -69,7 +65,7 @@
           </button>
         </div>
         <div class="pad-wrap">
-          <div class="pad is-grid" id="pad" role="img" aria-label="Equation preview. Drag to crop.">
+          <div class="pad is-solid" id="pad" role="img" aria-label="Equation preview. Drag to crop." style="background:#ffffff;background-image:none;">
             <div class="math-stage" id="math-stage"></div>
             <div class="veil veil-n" id="veil-n" aria-hidden="true"></div>
             <div class="veil veil-s" id="veil-s" aria-hidden="true"></div>
